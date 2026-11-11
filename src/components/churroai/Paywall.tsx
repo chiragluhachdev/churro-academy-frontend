@@ -12,8 +12,8 @@ import {
   startSubscriptionAction,
   type RazorpayResult,
 } from "@/app/actions/churroai";
-import { getPassDisplayPrice, isForeignUser, passLength, type AiConfig, type AiMember } from "@/lib/churroaiShared";
-import { cn, formatPrice } from "@/lib/format";
+import { formatPassPrice, passLength, type AiConfig, type AiMember } from "@/lib/churroaiShared";
+import { cn } from "@/lib/format";
 import { openRazorpayCheckout, type RazorpaySubscriptionSuccessResponse } from "@/lib/razorpay";
 
 type Plan = "auto" | "once";
@@ -60,9 +60,8 @@ export function Paywall({
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) return setError("Enter a valid email. Your invoice goes there.");
 
     setBusy(true);
-    const isIntl = isForeignUser(config.estimate);
     if (plan === "auto") return subscribe();
-    const started = await startPassOrderAction({ name: name.trim(), email: email.trim(), isInternational: isIntl });
+    const started = await startPassOrderAction({ name: name.trim(), email: email.trim() });
     if (!started.ok) {
       setError(started.error);
       setBusy(false);
@@ -76,7 +75,11 @@ export function Paywall({
       await openRazorpayCheckout(
         {
           key: order.razorpayKeyId,
-          amount: Math.round(order.amount * 100),
+          // Smallest unit (paise, cents; yen as is). The Razorpay order already fixes the amount.
+          amount: Math.round(
+            order.amount *
+              10 ** (new Intl.NumberFormat("en", { style: "currency", currency: order.currency }).resolvedOptions().maximumFractionDigits ?? 2),
+          ),
           currency: order.currency,
           name: "Churro AI",
           description: order.passName,
@@ -103,8 +106,7 @@ export function Paywall({
 
   /** Auto-renewal: the buyer approves a UPI Autopay or card mandate once, and the first charge is taken now. */
   async function subscribe() {
-    const isIntl = isForeignUser(config.estimate);
-    const started = await startSubscriptionAction({ name: name.trim(), email: email.trim(), isInternational: isIntl });
+    const started = await startSubscriptionAction({ name: name.trim(), email: email.trim() });
     if (!started.ok) {
       setError(started.error);
       setBusy(false);
@@ -151,7 +153,7 @@ export function Paywall({
             {config.passName}
           </span>
           <p className="font-display mt-6 text-[3rem] leading-none font-semibold">
-            {getPassDisplayPrice(config.passPrice, config.estimate)}
+            {formatPassPrice(config.price)}
             <span className="text-cream/60 font-sans text-[1rem] font-normal"> / {passLength(config.passDays)}</span>
           </p>
           <p className="text-cream/60 mt-2 text-[0.82rem]">
@@ -162,7 +164,7 @@ export function Paywall({
               "Unlimited use of the Recipe Cost Calculator",
               "Print, PDF and CSV export",
               "Sign in from any device with your email",
-              "GST invoice by email",
+              config.price.international ? "Invoice by email" : "GST invoice by email",
             ].map((item) => (
               <li key={item} className="flex items-start gap-2.5">
                 <Check className="mt-0.5 size-4 shrink-0 text-[var(--color-gold)]" strokeWidth={2.4} />
@@ -236,8 +238,8 @@ export function Paywall({
         >
           {busy && <Loader2 className="size-4 animate-spin" />}
           {plan === "auto"
-            ? `Start auto-renew · ${getPassDisplayPrice(config.passPrice, config.estimate)} / ${period}`
-            : `Pay ${getPassDisplayPrice(config.passPrice, config.estimate)}`}
+            ? `Start auto-renew · ${formatPassPrice(config.price)} / ${period}`
+            : `Pay ${formatPassPrice(config.price)}`}
         </button>
         <p className="text-muted flex items-center justify-center gap-1.5 text-center text-[0.75rem]">
           <ShieldCheck className="size-3.5 shrink-0" />

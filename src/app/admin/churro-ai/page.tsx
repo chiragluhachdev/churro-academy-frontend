@@ -7,7 +7,7 @@ import { AiSettingsForm } from "@/components/admin/AiSettingsForm";
 import { Reveal } from "@/components/ui/Reveal";
 import { adminApi } from "@/lib/api";
 import type { AiOverview } from "@/lib/api";
-import { passLength } from "@/lib/churroaiShared";
+import { formatMoney, passLength } from "@/lib/churroaiShared";
 import { cn, formatDate, formatPrice } from "@/lib/format";
 import { requireSession } from "@/lib/session";
 
@@ -16,9 +16,7 @@ export const metadata = { title: "Admin - Churro AI" };
 const FILTERS = [
   { value: "", label: "All" },
   { value: "pass", label: "Pass active" },
-  { value: "trial", label: "On free try" },
-  { value: "trial_available", label: "Not started" },
-  { value: "locked", label: "Try used, no pass" },
+  { value: "locked", label: "No pass" },
 ] as const;
 
 const percent = (part: number, whole: number) => (whole > 0 ? Math.round((part / whole) * 100) : 0);
@@ -57,12 +55,11 @@ function HealthChip({ ok, icon: Icon, label }: { ok: boolean; icon: LucideIcon; 
   );
 }
 
-/** Signed up → tried free → paid. One series, so one hue; every step is labelled. */
+/** Signed up → paid. One series, so one hue; every step is labelled. */
 function Funnel({ o }: { o: AiOverview }) {
   const steps = [
     { label: "Signed up", value: o.members, note: "" },
-    { label: "Started a free try", value: o.triedFree, note: `${percent(o.triedFree, o.members)}% of sign-ups` },
-    { label: "Bought a pass", value: o.buyers, note: `${percent(o.buyers, o.triedFree)}% of those who tried` },
+    { label: "Bought a pass", value: o.buyers, note: `${percent(o.buyers, o.members)}% of sign-ups` },
   ];
   const max = Math.max(1, o.members);
   return (
@@ -114,7 +111,7 @@ function RecentSales({ sales }: { sales: AiOverview["recentSales"] }) {
                     {[s.email, s.paidAt ? formatDate(s.paidAt) : ""].filter(Boolean).join(" · ")}
                   </span>
                 </span>
-                <span className="text-ink shrink-0 text-[0.88rem] font-medium tabular-nums">{formatPrice(s.amount)}</span>
+                <span className="text-ink shrink-0 text-[0.88rem] font-medium tabular-nums">{formatMoney(s.amount, s.currency)}</span>
               </Link>
             </li>
           ))}
@@ -183,8 +180,9 @@ export default async function AdminChurroAiPage({
               </span>
             </div>
             <p className="text-muted mt-2 text-[0.95rem]">
-              {formatPrice(settings.passPrice)} / {passLength(settings.passDays)} · one {settings.trialMinutes}-minute free try
-              per email. Members sign in by email.
+              {formatPrice(settings.passPrice)} / {passLength(settings.passDays)} in India
+              {settings.intlPricingEnabled ? ` · ${settings.intlMultiplier}× abroad, in their currency` : ""}. Members sign in
+              by email.
             </p>
             <div className="mt-3 flex flex-wrap gap-2">
               <HealthChip
@@ -217,19 +215,19 @@ export default async function AdminChurroAiPage({
             icon={CalendarClock}
             label="Active passes"
             value={String(o.activePasses)}
-            note={`${o.autoRenewing} auto-renewing · ${o.onTrial} on a free try`}
+            note={`${o.autoRenewing} auto-renewing`}
           />
           <StatTile
             icon={TrendingUp}
-            label="Try → pass"
-            value={`${percent(o.buyers, o.triedFree)}%`}
-            note={`${o.buyers} of ${o.triedFree} who tried went on to pay`}
+            label="Sign-up → pass"
+            value={`${percent(o.buyers, o.members)}%`}
+            note={`${o.buyers} of ${o.members} who signed up have paid`}
           />
           <StatTile
             icon={IndianRupee}
             label="Pass revenue"
             value={formatPrice(o.revenue)}
-            note={`${formatPrice(o.revenueThisMonth)} this month · ${o.passesSold} sold`}
+            note={`${formatPrice(o.revenueThisMonth)} this month · ${o.passesSold} sold · all currencies in ₹`}
           />
         </div>
       </Reveal>

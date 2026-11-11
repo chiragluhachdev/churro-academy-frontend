@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { formatMoney } from "@/lib/churroaiShared";
 import { CreditCard, Mail, Phone, Receipt, Search } from "lucide-react";
 
 import { adminApi, type OrderStatus } from "@/lib/api";
@@ -41,7 +42,7 @@ export default async function AdminBillingPage({
     : undefined;
 
   const orders = await adminApi.orders(accessToken, { status, q });
-  const totalPaid = orders.filter((o) => o.status === "paid").reduce((sum, o) => sum + o.amount, 0);
+  const totalPaid = orders.filter((o) => o.status === "paid").reduce((sum, o) => sum + o.amountInr, 0);
 
   return (
     <div className="space-y-8">
@@ -152,8 +153,12 @@ export default async function AdminBillingPage({
                       )}
                     </td>
                     <td className="px-6 py-4 text-right">
-                      <span className="font-medium text-ink">{formatPrice(order.amount)}</span>
-                      <p className="text-muted text-[0.72rem]">incl. {formatPrice(order.gst.gstAmount)} GST</p>
+                      <span className="font-medium text-ink">{formatMoney(order.amount, order.currency)}</span>
+                      {order.currency === "INR" ? (
+                        <p className="text-muted text-[0.72rem]">incl. {formatPrice(order.gst.gstAmount)} GST</p>
+                      ) : (
+                        <p className="text-muted text-[0.72rem]">≈ {formatPrice(Math.round(order.amountInr))}</p>
+                      )}
                     </td>
                     <td className="pr-5 text-muted">→</td>
                   </tr>

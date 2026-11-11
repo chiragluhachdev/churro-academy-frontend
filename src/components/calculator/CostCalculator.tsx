@@ -6,8 +6,6 @@ import {
   Calculator,
   ChevronDown,
   Download,
-  Loader2,
-  Lock,
   Percent,
   Plus,
   Printer,
@@ -111,8 +109,7 @@ const DEFAULTS = {
 
 /**
  * The recipe in progress and its last calculation, kept in this browser (it
- * never leaves the device). Paying mid free try reloads the page, and a free
- * try's one calculation shouldn't vanish with a new tab.
+ * never leaves the device), so a reload or a new tab doesn't lose them.
  */
 const STORE_KEY = "churroai:calculator";
 type Inputs = typeof DEFAULTS;
@@ -181,29 +178,13 @@ function csvCell(value: string | number): string {
 }
 
 /**
- * Free-try limits: one calculation and one export. `calcUsed`/`exportUsed`
- * say they're spent; the claims spend them (resolving true if allowed);
- * `onLocked` is where a spent one sends them — the pass. Omitted for pass
- * holders: no limits.
- */
-export interface TrialLimits {
-  calcUsed: boolean;
-  exportUsed: boolean;
-  claimCalc: () => Promise<boolean>;
-  claimExport: () => Promise<boolean>;
-  onLocked: () => void;
-}
-
-/**
  * Results appear only when Calculate is clicked, never live while typing —
  * and stay those of that click until the next one.
  */
 export function CostCalculator({
-  limits,
   isPaid = false,
   defaultCurrency = "INR",
 }: {
-  limits?: TrialLimits;
   isPaid?: boolean;
   defaultCurrency?: string;
 } = {}) {
@@ -221,33 +202,6 @@ export function CostCalculator({
   const [result, setResult] = useState<Result | null>(null);
   const [currency, setCurrency] = useState<CurrencyInfo>(initialCurrency);
   const [restored, setRestored] = useState(false);
-  const [calculating, setCalculating] = useState(false);
-  const [exporting, setExporting] = useState(false);
-  // During a free try the sheet only prints through the button below, so the browser's own Print can't skip the limit.
-  const [printing, setPrinting] = useState(false);
-
-  useEffect(() => {
-    const done = () => setPrinting(false);
-    window.addEventListener("afterprint", done);
-    return () => window.removeEventListener("afterprint", done);
-  }, []);
-
-  /** Runs an export, spending the free try's one export first when there's a limit. */
-  async function gated(run: () => void) {
-    if (!limits) return run();
-    if (limits.exportUsed) return limits.onLocked();
-    setExporting(true);
-    const ok = await limits.claimExport();
-    setExporting(false);
-    if (ok) run();
-  }
-
-  function printSheet() {
-    if (!limits) return window.print();
-    setPrinting(true);
-    // Let React drop the print guard before the print dialog snapshots the page.
-    setTimeout(() => window.print(), 50);
-  }
 
   // Restore after mount, so the server's render and the first browser render match.
   useEffect(() => {
@@ -354,21 +308,12 @@ export function CostCalculator({
   const sums = result?.sums;
   const shown = result?.inputs;
   const changed = result !== null && JSON.stringify(result.inputs) !== JSON.stringify(inputs);
-  // A free try's one calculation is spent: the recipe is read-only from here on.
-  const locked = Boolean(limits?.calcUsed);
   /** All internal calculations are in the input currency (always INR for default ingredients).
    *  The `money` helper formats the value in the currently selected display currency. */
   const money = (value?: number) => (value === undefined ? "—" : formatMoney(round2(value), currency));
   const sym = currency.symbol;
 
-  async function calculate() {
-    if (limits) {
-      if (limits.calcUsed) return limits.onLocked();
-      setCalculating(true);
-      const ok = await limits.claimCalc();
-      setCalculating(false);
-      if (!ok) return;
-    }
+  function calculate() {
     setResult({ inputs: structuredClone(inputs), sums: computeSums(inputs) });
   }
 
@@ -427,7 +372,7 @@ export function CostCalculator({
     setTargetYield(safeYield);
 
     // Only live-update for paid members
-    if (isPaid || !limits) {
+    if (isPaid) {
       const liveInputs: Inputs = {
         ingredients,
         originalYield,
@@ -505,7 +450,6 @@ export function CostCalculator({
     URL.revokeObjectURL(url);
   }
 
-  const printBlocked = Boolean(limits) && !printing;
 
   /** Scrolling over, or pressing ↑/↓ in, a number box changes it in some browsers. Not here. */
   function guardNumberInput(event: React.WheelEvent | React.KeyboardEvent) {
@@ -520,13 +464,7 @@ export function CostCalculator({
 
   return (
     <section className="bg-cream" onWheelCapture={guardNumberInput} onKeyDownCapture={guardNumberInput}>
-      {printBlocked && (
-        <p className="hidden p-10 text-center text-[14pt] print:block">
-          Printing during the free try works through the &ldquo;Print / Save as PDF&rdquo; button, once. Get the Churro AI
-          pass for unlimited printing.
-        </p>
-      )}
-      <div className={cn("mx-auto max-w-[1400px] px-5 py-14 sm:px-8 lg:py-16", printBlocked && "print:hidden")}>
+      <div className="mx-auto max-w-[1400px] px-5 py-14 sm:px-8 lg:py-16">
         {/* Currency selector */}
         <div className="mb-8 flex items-center justify-end gap-3 print:hidden">
           <label htmlFor="currency-select" className="text-muted text-[0.82rem] font-medium">
@@ -553,15 +491,8 @@ export function CostCalculator({
         </div>
 
         <div className="lg:grid lg:grid-cols-[1fr_380px] lg:items-start lg:gap-12 xl:gap-16">
-          {/* Left column — read-only once a free try's one calculation is spent */}
-          <fieldset disabled={locked} className="min-w-0 space-y-8">
-            {locked && (
-              <p className="border-line/70 text-ink flex items-center gap-2 rounded-2xl border bg-[#fffdf9] px-5 py-3.5 text-[0.86rem] print:hidden">
-                <Lock className="text-muted size-4 shrink-0" />
-                Your free try&rsquo;s one calculation is done, so the recipe is locked. Get the pass to change it and
-                calculate again.
-              </p>
-            )}
+          {/* Left column */}
+          <div className="min-w-0 space-y-8">
             <Reveal>
               <Card title="1. Enter your ingredients" icon={Calculator}>
                 <div className="overflow-x-auto">
@@ -687,7 +618,7 @@ export function CostCalculator({
                         value={targetYield || ""}
                         onChange={(e) => {
                           const val = Number(e.target.value);
-                          if (isPaid || !limits) updateBatchSize(val);
+                          if (isPaid) updateBatchSize(val);
                           else setTargetYield(val);
                         }}
                         className={inputClass}
@@ -697,7 +628,7 @@ export function CostCalculator({
                   </Field>
 
                   {/* Pro feature for paid users: scrollable / slider batch size effect with live auto-updates */}
-                  {(isPaid || !limits) && (
+                  {(isPaid) && (
                     <div
                       className="border-forest/20 bg-forest/[0.04] rounded-xl border p-3.5 transition-colors"
                       onWheel={(e) => {
@@ -860,15 +791,9 @@ export function CostCalculator({
               </Card>
             </Reveal>
             <Reveal delay={0.2} className="print:hidden">
-              <CalculateButton
-                onClick={calculate}
-                busy={calculating}
-                again={result !== null}
-                locked={locked}
-                note={limits && !limits.calcUsed ? "Your free try includes one calculation." : undefined}
-              />
+              <CalculateButton onClick={calculate} again={result !== null} />
             </Reveal>
-          </fieldset>
+          </div>
 
           {/* Right column — sticky summary */}
           <aside className="mt-10 space-y-6 lg:sticky lg:top-28 lg:mt-0">
@@ -930,19 +855,6 @@ export function CostCalculator({
             <Reveal delay={0.1} className="print:hidden">
               <div className="border-line/70 bg-cream-warm rounded-2xl border p-6 sm:p-7">
                 <h2 className="text-ink text-[1.05rem] font-semibold">Actions</h2>
-                {limits && (
-                  <p
-                    className={cn(
-                      "mt-2 flex items-center gap-1.5 text-[0.78rem]",
-                      limits.exportUsed ? "text-muted" : "text-ink/70",
-                    )}
-                  >
-                    {limits.exportUsed && <Lock className="size-3.5 shrink-0" />}
-                    {limits.exportUsed
-                      ? "Your free try's one export is used. Get the pass for unlimited exports."
-                      : "Your free try includes one export: print, PDF or CSV."}
-                  </p>
-                )}
                 {(!result || changed) && (
                   <p className="text-muted mt-2 text-[0.78rem]">
                     {result ? "Calculate again to export your latest numbers." : "Calculate first, then export."}
@@ -951,27 +863,26 @@ export function CostCalculator({
                 <div className="mt-4 space-y-2.5">
                   <button
                     type="button"
-                    disabled={exporting || !result || changed}
-                    onClick={() => gated(printSheet)}
+                    disabled={!result || changed}
+                    onClick={() => window.print()}
                     className="bg-forest text-cream hover:bg-forest-deep flex w-full items-center justify-center gap-2 rounded-full px-5 py-3 text-[0.85rem] font-medium transition-colors disabled:opacity-60"
                   >
-                    {limits?.exportUsed ? <Lock className="size-4" /> : <Printer className="size-4" />}
+                    <Printer className="size-4" />
                     Print / Save as PDF
                   </button>
                   <button
                     type="button"
-                    disabled={exporting || !result || changed}
-                    onClick={() => gated(exportCsv)}
+                    disabled={!result || changed}
+                    onClick={exportCsv}
                     className="border-forest/25 text-forest hover:bg-forest/5 flex w-full items-center justify-center gap-2 rounded-full border px-5 py-3 text-[0.85rem] font-medium transition-colors disabled:opacity-60"
                   >
-                    {limits?.exportUsed ? <Lock className="size-4" /> : <Download className="size-4" />}
+                    <Download className="size-4" />
                     Export as CSV
                   </button>
                   <button
                     type="button"
                     onClick={resetAll}
-                    disabled={locked}
-                    className="text-muted hover:text-ink disabled:opacity-50 flex w-full items-center justify-center gap-2 rounded-full px-5 py-3 text-[0.85rem] font-medium transition-colors"
+                    className="text-muted hover:text-ink flex w-full items-center justify-center gap-2 rounded-full px-5 py-3 text-[0.85rem] font-medium transition-colors"
                   >
                     <RotateCcw className="size-4" />
                     Reset all
@@ -986,32 +897,16 @@ export function CostCalculator({
   );
 }
 
-function CalculateButton({
-  onClick,
-  busy,
-  again,
-  locked,
-  note,
-}: {
-  onClick: () => void;
-  busy: boolean;
-  again: boolean;
-  locked: boolean;
-  note?: string;
-}) {
+function CalculateButton({ onClick, again }: { onClick: () => void; again: boolean }) {
   return (
-    <div className="space-y-2 text-center">
-      <button
-        type="button"
-        onClick={onClick}
-        disabled={busy || locked}
-        className="bg-forest text-cream hover:bg-forest-deep flex w-full items-center justify-center gap-2 rounded-full px-6 py-4 text-[1rem] font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-60"
-      >
-        {busy ? <Loader2 className="size-4 animate-spin" /> : locked ? <Lock className="size-4" /> : <Calculator className="size-4" />}
-        {again ? "Calculate again" : "Calculate"}
-      </button>
-      {note && <p className="text-muted text-[0.78rem]">{note}</p>}
-    </div>
+    <button
+      type="button"
+      onClick={onClick}
+      className="bg-forest text-cream hover:bg-forest-deep flex w-full items-center justify-center gap-2 rounded-full px-6 py-4 text-[1rem] font-medium transition-colors"
+    >
+      <Calculator className="size-4" />
+      {again ? "Calculate again" : "Calculate"}
+    </button>
   );
 }
 

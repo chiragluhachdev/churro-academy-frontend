@@ -16,7 +16,7 @@ import {
   type Testimonial,
 } from "@/lib/api";
 import { AI_CACHE_TAG } from "@/lib/churroai";
-import type { AiConfig } from "@/lib/churroaiShared";
+import type { AiAdminSettings } from "@/lib/churroaiShared";
 import { requireAdmin } from "@/lib/session";
 
 /**
@@ -122,12 +122,12 @@ export async function saveSiteSettingsAction(input: SiteSettings) {
 
 /* -------------------------------------------------------------- churro ai -- */
 
-export async function saveAiSettingsAction(input: AiConfig) {
+export async function saveAiSettingsAction(input: AiAdminSettings) {
   return run(AI_CACHE_TAG, (token) => api("/admin/ai/settings", { method: "PUT", token, body: input }));
 }
 
 /** grant = one free pass length · revoke = end the pass and any running try · reset-trial = give free tries back. */
-export async function aiMemberAction(memberId: string, action: "grant" | "revoke" | "reset-trial" | "stop-renewal") {
+export async function aiMemberAction(memberId: string, action: "grant" | "revoke" | "stop-renewal") {
   return run(null, (token) => api(`/admin/ai/members/${memberId}/${action}`, { method: "POST", token }));
 }
 

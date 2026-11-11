@@ -2,57 +2,59 @@ import { formatPrice } from "@/lib/format";
 
 /** Churro AI types and pure helpers — safe in client components (no server-only imports). */
 
-export interface AiConfig {
-  calculatorEnabled: boolean;
-  passName: string;
-  /** Whole rupees, GST inclusive. */
-  passPrice: number;
-  passDays: number;
-  freeTries: number;
-  trialMinutes: number;
-  /** Offer "renews automatically" (Razorpay Subscriptions) at checkout, next to paying once. */
-  autoRenewEnabled: boolean;
-  /** Not from the backend: the visitor's own currency, for showing localized price. */
-  estimate?: PriceEstimate | null;
-}
-
-/** 1 INR in the visitor's currency, from a daily exchange rate. */
-export interface PriceEstimate {
+/** What a visitor pays: ₹ in India; abroad, their own currency at the international price. */
+export interface VisitorPrice {
   currency: string;
+  /** In the currency's main unit (dollars, not cents). */
+  amount: number;
+  international: boolean;
+  /** 1 INR in this currency (1 in India), for showing sample figures in it. */
   rate: number;
 }
 
-/** Whether the visitor is an international / non-INR visitor. */
-export function isForeignUser(estimate?: PriceEstimate | null): boolean {
-  return Boolean(estimate && estimate.currency !== "INR");
+/** "$12.40" / "₹1,240": money in the visitor's own currency. */
+export function formatMoney(amount: number, currency: string, wholeUnits = false): string {
+  if (currency === "INR" && wholeUnits) return formatPrice(Math.round(amount));
+  return new Intl.NumberFormat(currency === "INR" ? "en-IN" : "en", {
+    style: "currency",
+    currency,
+    ...(wholeUnits && { maximumFractionDigits: 0 }),
+  }).format(amount);
+}
+
+/** Public settings, priced for this visitor. */
+export interface AiConfig {
+  calculatorEnabled: boolean;
+  passName: string;
+  passDays: number;
+  /** Offer "renews automatically" (Razorpay Subscriptions) at checkout. Always off abroad. */
+  autoRenewEnabled: boolean;
+  price: VisitorPrice;
+}
+
+/** What Admin → Churro AI edits. `passPrice` is the Indian price in whole rupees. */
+export interface AiAdminSettings {
+  calculatorEnabled: boolean;
+  passName: string;
+  passPrice: number;
+  passDays: number;
+  autoRenewEnabled: boolean;
+  /** Abroad: charge in the visitor's currency at passPrice × intlMultiplier. */
+  intlPricingEnabled: boolean;
+  intlMultiplier: number;
 }
 
 /**
- * Display price for the pass:
- * - If foreign user (e.g. USA), shows foreign currency only (e.g. "$24"), with price doubled as requested.
- * - If Indian user, shows INR only (e.g. "₹999").
- * Does not show other currencies side-by-side to keep pricing clean and regional.
+ * The pass price in the visitor's own currency only — "₹299" in India,
+ * "$7.14" in the US. Never both: nobody sees a price meant for elsewhere.
  */
-export function getPassDisplayPrice(passPrice: number, estimate?: PriceEstimate | null): string {
-  if (isForeignUser(estimate) && estimate) {
-    // 2x price for international currencies
-    const foreignAmount = (passPrice * 2) * estimate.rate;
-    const rounded = Math.round(foreignAmount);
-    return new Intl.NumberFormat("en-US", {
-      style: "currency",
-      currency: estimate.currency,
-      maximumFractionDigits: 0,
-    }).format(rounded);
-  }
-  return formatPrice(passPrice);
+export function formatPassPrice(price: VisitorPrice): string {
+  if (price.currency === "INR") return formatPrice(price.amount);
+  return new Intl.NumberFormat("en", { style: "currency", currency: price.currency }).format(price.amount);
 }
 
-/** Legacy stub: kept empty so dual-currency comparisons are not rendered anywhere. */
-export function approxPrice(_inr: number, _estimate?: PriceEstimate | null): string {
-  return "";
-}
-
-export type AiAccess = "pass" | "trial" | "trial_available" | "locked";
+/** There's no free try: a member either holds a pass or needs to buy one. */
+export type AiAccess = "pass" | "locked";
 
 export interface AiMember {
   id: string;
@@ -62,12 +64,6 @@ export interface AiMember {
   phone: string;
   name: string;
   access: AiAccess;
-  freeTriesUsed: number;
-  freeTriesLeft: number;
-  trialEndsAt?: string;
-  /** The free try's one calculation, and its one export (print/PDF or CSV), are spent. */
-  trialCalcUsed: boolean;
-  trialExportUsed: boolean;
   passExpiresAt?: string;
   /** Auto-renewal is on: Razorpay will charge again at `nextChargeAt`. */
   autoRenew: boolean;
@@ -99,11 +95,9 @@ export interface AiPassOrder {
 export const AI_DEFAULT_CONFIG: AiConfig = {
   calculatorEnabled: false,
   passName: "Churro AI Pass",
-  passPrice: 999,
   passDays: 365,
-  freeTries: 1,
-  trialMinutes: 60,
   autoRenewEnabled: true,
+  price: { currency: "INR", amount: 999, international: false, rate: 1 },
 };
 
 /** An auto-renewing pass checkout in progress, as the paywall needs it. */
@@ -128,7 +122,3 @@ export function formatPhone(phone: string): string {
   return phone.length === 10 ? `+91 ${phone.slice(0, 5)} ${phone.slice(5)}` : phone;
 }
 
-export function formatTrialLength(minutes: number): string {
-  if (minutes % 60 === 0) return minutes === 60 ? "1 hour" : `${minutes / 60} hours`;
-  return `${minutes} minutes`;
-}

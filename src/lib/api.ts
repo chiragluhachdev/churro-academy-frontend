@@ -1,4 +1,4 @@
-import type { AiConfig, AiMember } from "@/lib/churroaiShared";
+import type { AiAdminSettings, AiMember } from "@/lib/churroaiShared";
 import type { Course, CurriculumModule } from "@/types/course";
 
 /** The numbers Admin → Churro AI leads with. */
@@ -7,18 +7,25 @@ export interface AiOverview {
   calculatorEnabled: boolean;
   members: number;
   newThisWeek: number;
-  /** Members who have started at least one free try. */
-  triedFree: number;
   /** Members who have paid for a pass at least once. */
   buyers: number;
   activePasses: number;
-  onTrial: number;
   /** Members whose pass will be charged again automatically. */
   autoRenewing: number;
   passesSold: number;
+  /** In rupees, foreign-currency sales converted at the day's rate. */
   revenue: number;
   revenueThisMonth: number;
-  recentSales: { id: string; name: string; email: string; amount: number; paidAt?: string; invoiceNumber: string }[];
+  /** `amount` is in `currency`, as the buyer paid. */
+  recentSales: {
+    id: string;
+    name: string;
+    email: string;
+    amount: number;
+    currency: string;
+    paidAt?: string;
+    invoiceNumber: string;
+  }[];
   /** Passes running out in the next 14 days, soonest first. */
   expiring: AiMember[];
   providers: { email: "dummy" | "brevo"; payments: "dummy" | "razorpay" };
@@ -27,7 +34,6 @@ export interface AiOverview {
 export interface AiAdminSummary {
   members: number;
   activePasses: number;
-  onTrial: number;
   /** Paid pass sales, whole rupees. */
   revenue: number;
 }
@@ -155,7 +161,10 @@ export interface AdminOrder {
   buyerEmail: string;
   buyerPhone: string;
   courseTitle: string;
+  /** In `currency`, as the buyer paid; `amountInr` is the same in rupees. */
   amount: number;
+  currency: string;
+  amountInr: number;
   listPrice: number;
   status: OrderStatus;
   provider: "dummy" | "razorpay";
@@ -183,6 +192,7 @@ export interface AdminCustomerDetail extends AdminCustomer {
     id: string;
     courseTitle: string;
     amount: number;
+    currency: string;
     invoiceNumber: string;
     paidAt?: string;
     emailSentAt?: string;
@@ -254,7 +264,7 @@ export const adminApi = {
       (r) => r.billing,
     ),
   aiSettings: (token: string) =>
-    api<{ settings: AiConfig }>("/admin/ai/settings", { token }).then((r) => r.settings),
+    api<{ settings: AiAdminSettings }>("/admin/ai/settings", { token }).then((r) => r.settings),
   aiMembers: (token: string, params?: { q?: string; status?: string }) => {
     const search = new URLSearchParams();
     if (params?.q) search.set("q", params.q);

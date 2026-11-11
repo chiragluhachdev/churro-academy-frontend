@@ -22,24 +22,22 @@ import { useEffect, useState } from "react";
 import { Sparkle4 } from "@/components/brand/Sparkle";
 import { Brand } from "@/components/churroai/Brand";
 import { LiveDemo } from "@/components/churroai/LiveDemo";
-import { formatTrialLength, getPassDisplayPrice, passLength, type PriceEstimate } from "@/lib/churroaiShared";
+import { formatPassPrice, passLength, type VisitorPrice } from "@/lib/churroaiShared";
 import { buttonBase, buttonSizes, buttonVariants } from "@/components/ui/Button";
 import { Eyebrow } from "@/components/ui/Eyebrow";
 import { Reveal } from "@/components/ui/Reveal";
-import { cn, formatPrice } from "@/lib/format";
+import { cn } from "@/lib/format";
 
 /** Set in Admin → Churro AI. */
 export interface Pricing {
   passName: string;
-  passPrice: number;
   passDays: number;
-  trialMinutes: number;
   autoRenewEnabled: boolean;
-  /** Visitors abroad: their currency, for an estimate beside the ₹ price. */
-  estimate?: PriceEstimate | null;
+  /** In the visitor's own currency: ₹ in India, theirs abroad. */
+  price: VisitorPrice;
 }
 
-/** `live` = the calculator is switched on; `label` fits the visitor ("Try it free" / "Open Recipe Calculator"). */
+/** `live` = the calculator is switched on; `label` fits the visitor ("Get started" / "Open Recipe Calculator"). */
 export type Cta = { live: boolean; label: string; contactHref: string };
 
 interface Props {
@@ -60,7 +58,7 @@ export function ChurroAiLanding({ cta, pricing, signedIn }: Props) {
   return (
     <div id="top" className="bg-cream text-ink relative overflow-x-clip">
       <Header cta={cta} signedIn={signedIn} />
-      <Hero cta={cta} />
+      <Hero cta={cta} price={pricing.price} />
       <Suite cta={cta} />
       <HowItWorks />
       <Features />
@@ -148,7 +146,7 @@ function Header({ cta, signedIn }: { cta: Cta; signedIn: boolean }) {
 
 /* ----------------------------------------------------------------- hero -- */
 
-function Hero({ cta }: { cta: Cta }) {
+function Hero({ cta, price }: { cta: Cta; price: VisitorPrice }) {
   const rise = (delay: number) => ({
     initial: { opacity: 0, y: 24 },
     animate: { opacity: 1, y: 0 },
@@ -208,7 +206,7 @@ function Hero({ cta }: { cta: Cta }) {
           </motion.div>
 
           <motion.ul {...rise(0.45)} className="text-ink/70 mt-9 flex flex-wrap gap-x-6 gap-y-2.5 text-[0.85rem]">
-            {["First try free", "No card to start", "Built by Churro Academy"].map((item) => (
+            {["Sign in with just your email", "Works on any device", "Built by Churro Academy"].map((item) => (
               <li key={item} className="flex items-center gap-2">
                 <span className="bg-forest/10 text-forest flex size-5 items-center justify-center rounded-full">
                   <Check className="size-3" strokeWidth={2.5} />
@@ -224,7 +222,7 @@ function Hero({ cta }: { cta: Cta }) {
           animate={{ opacity: 1, y: 0, rotate: 0 }}
           transition={{ duration: 1, delay: 0.3, ease: [0.22, 1, 0.36, 1] }}
         >
-          <LiveDemo />
+          <LiveDemo currency={price.currency} rate={price.rate} />
           <p className="text-muted mt-4 text-center text-[0.78rem]">
             Try it: drag the sliders and watch every number update.
           </p>
@@ -482,57 +480,47 @@ function Features() {
 /* -------------------------------------------------------------- pricing -- */
 
 function PricingSection({ cta, pricing }: { cta: Cta; pricing: Pricing }) {
-  const trial = formatTrialLength(pricing.trialMinutes);
+  const local = pricing.price.international;
   return (
     <section id="pricing" className="bg-cream-warm border-line/60 scroll-mt-20 border-y py-20 lg:py-28">
       <div className="mx-auto max-w-[1240px] px-5 sm:px-8">
         <Reveal className="mx-auto max-w-2xl text-center">
           <Eyebrow>Pricing</Eyebrow>
           <h2 className="font-display text-ink mt-4 text-[2rem] leading-[1.12] font-medium tracking-[-0.015em] sm:text-[2.6rem]">
-            Try it free. Then one simple pass.
+            One simple pass.
           </h2>
           <p className="text-muted mt-4 text-[1rem] leading-[1.75]">
-            Sign in with your email and cost a real recipe before you pay anything.
+            Everything in Churro AI, for one price. Sign in with your email and you&rsquo;re in.
           </p>
         </Reveal>
 
         <Reveal delay={0.08}>
-          <div className="mx-auto mt-12 grid max-w-4xl gap-5 md:grid-cols-2">
-            <div className="border-line/70 flex flex-col rounded-3xl border bg-[#fffdf9] p-8 sm:p-9">
-              <p className="text-ink text-[0.95rem] font-semibold">Free try</p>
-              <p className="font-display text-ink mt-4 text-[2.6rem] leading-none font-semibold">₹0</p>
-              <p className="text-muted mt-2 text-[0.85rem]">{trial} with the full calculator</p>
+          <div className="bg-forest-deep text-cream relative mx-auto mt-12 flex max-w-md flex-col overflow-hidden rounded-3xl p-8 sm:p-10">
+            <div aria-hidden="true" className="bg-forest-soft/40 pointer-events-none absolute -top-20 -right-20 size-64 rounded-full blur-3xl" />
+            <div className="relative flex flex-1 flex-col">
+              <p className="text-[0.95rem] font-semibold">{pricing.passName}</p>
+              <p className="font-display mt-4 text-[2.8rem] leading-none font-semibold">
+                {formatPassPrice(pricing.price)}
+                <span className="text-cream/60 font-sans text-[0.95rem] font-normal"> / {passLength(pricing.passDays)}</span>
+              </p>
+              <p className="text-cream/60 mt-2 text-[0.85rem]">
+                {pricing.autoRenewEnabled ? "Pay once, or auto-renew and cancel anytime." : "One payment. It doesn't renew on its own."}
+              </p>
               <ul className="mt-7 space-y-3 text-[0.9rem]">
-                {["Just your email", "No card needed", "Every feature unlocked"].map((item) => (
-                  <li key={item} className="text-ink/80 flex items-start gap-2.5">
-                    <Check className="text-forest mt-0.5 size-4 shrink-0" strokeWidth={2.2} />
+                {[
+                  "Unlimited use of the calculator",
+                  "Print, PDF and CSV export",
+                  "Sign in from any device",
+                  local ? "Invoice by email" : "GST invoice by email",
+                ].map((item) => (
+                  <li key={item} className="flex items-start gap-2.5">
+                    <Check className="mt-0.5 size-4 shrink-0 text-[var(--color-gold)]" strokeWidth={2.4} />
                     {item}
                   </li>
                 ))}
               </ul>
-            </div>
-
-            <div className="bg-forest-deep text-cream relative flex flex-col overflow-hidden rounded-3xl p-8 sm:p-9">
-              <div aria-hidden="true" className="bg-forest-soft/40 pointer-events-none absolute -top-20 -right-20 size-64 rounded-full blur-3xl" />
-              <div className="relative flex flex-1 flex-col">
-                <p className="text-[0.95rem] font-semibold">{pricing.passName}</p>
-                <p className="font-display mt-4 text-[2.6rem] leading-none font-semibold">
-                  {getPassDisplayPrice(pricing.passPrice, pricing.estimate)}
-                  <span className="text-cream/60 font-sans text-[0.95rem] font-normal"> / {passLength(pricing.passDays)}</span>
-                </p>
-                <ul className="mt-7 space-y-3 text-[0.9rem]">
-                  {["Unlimited use of the calculator", "Print, PDF and CSV export", "Sign in from any device", "GST invoice by email"].map(
-                    (item) => (
-                      <li key={item} className="flex items-start gap-2.5">
-                        <Check className="mt-0.5 size-4 shrink-0 text-[var(--color-gold)]" strokeWidth={2.4} />
-                        {item}
-                      </li>
-                    ),
-                  )}
-                </ul>
-                <div className="mt-8">
-                  <PrimaryCta cta={cta} tone="cream" size="sm" />
-                </div>
+              <div className="mt-8">
+                <PrimaryCta cta={cta} tone="cream" size="sm" />
               </div>
             </div>
           </div>
@@ -556,7 +544,7 @@ function faqs(pricing: Pricing) {
     },
     {
       q: "How much does it cost?",
-      a: `Your first try is free: ${formatTrialLength(pricing.trialMinutes)} with the full calculator. After that, the ${pricing.passName} is ${getPassDisplayPrice(pricing.passPrice, pricing.estimate)} a ${passLength(pricing.passDays)}, paid securely with an invoice by email. ${pricing.autoRenewEnabled ? "Choose auto-renew to be charged automatically each period (cancel anytime), or pay once and it simply ends." : "It doesn't renew on its own."}`,
+      a: `The ${pricing.passName} is ${formatPassPrice(pricing.price)} a ${passLength(pricing.passDays)}, paid securely through Razorpay, with an invoice by email. ${pricing.autoRenewEnabled ? "Choose auto-renew to be charged automatically each period (cancel anytime), or pay once and it simply ends." : "It doesn't renew on its own."}`,
     },
     {
       q: "How do I sign in?",

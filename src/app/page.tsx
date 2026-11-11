@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 
 import { ChurroAiLanding } from "@/components/churroai/ChurroAiLanding";
 import { whatsappNumber } from "@/data/site";
-import { fetchAiConfigForVisitor, fetchAiMember } from "@/lib/churroai";
+import { fetchAiConfig, fetchAiMember } from "@/lib/churroai";
 import { getSession } from "@/lib/session";
 
 // The site is Churro AI for now. The old academy home is kept in app/_academy/HomePage.tsx.
@@ -21,28 +21,26 @@ export const metadata: Metadata = {
 
 export default async function HomePage() {
   const [config, member, session] = await Promise.all([
-    fetchAiConfigForVisitor(),
+    fetchAiConfig(),
     fetchAiMember().catch(() => null),
     getSession(),
   ]);
   const isAdmin = Boolean(session?.user);
-  const hasAccess = isAdmin || member?.access === "pass" || member?.access === "trial";
+  const hasAccess = isAdmin || member?.access === "pass";
 
   return (
     <ChurroAiLanding
       cta={{
         // Switched on in Admin → Churro AI; the admin can always get in to preview it.
         live: config.calculatorEnabled || isAdmin,
-        label: hasAccess ? "Open Recipe Calculator" : "Try it free",
+        label: hasAccess ? "Open Recipe Calculator" : "Get started",
         contactHref: `https://wa.me/${whatsappNumber}?text=${encodeURIComponent("Hi! I have a question about Churro AI.")}`,
       }}
       pricing={{
         passName: config.passName,
-        passPrice: config.passPrice,
         passDays: config.passDays,
-        trialMinutes: config.trialMinutes,
         autoRenewEnabled: config.autoRenewEnabled,
-        estimate: config.estimate,
+        price: config.price,
       }}
       signedIn={Boolean(member)}
     />

@@ -15,7 +15,7 @@ export default async function AdminSettingsPage() {
         <div>
           <h1 className="font-display text-4xl font-medium tracking-tight">Settings</h1>
           <p className="text-muted mt-2 text-[0.95rem]">
-            Maintenance mode and pausing course sales. Churro AI&rsquo;s price, free try and calculator switch are
+            Maintenance mode and pausing course sales. Churro AI&rsquo;s price, international pricing and calculator switch are
             under Churro AI.
           </p>
         </div>

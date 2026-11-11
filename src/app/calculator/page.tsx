@@ -7,9 +7,7 @@ import { CostCalculator } from "@/components/calculator/CostCalculator";
 import { AppShell } from "@/components/churroai/AppShell";
 import { MembershipBar } from "@/components/churroai/MembershipBar";
 import { Paywall } from "@/components/churroai/Paywall";
-import { StartTrial } from "@/components/churroai/StartTrial";
-import { TrialWorkspace } from "@/components/churroai/TrialWorkspace";
-import { fetchAiConfigForVisitor, fetchAiMember } from "@/lib/churroai";
+import { fetchAiConfig, fetchAiMember } from "@/lib/churroai";
 import { passLength } from "@/lib/churroaiShared";
 import { getSession } from "@/lib/session";
 
@@ -30,20 +28,19 @@ function Title() {
 }
 
 /**
- * The gate: signed out → sign in; tool switched off → coming soon; then the
- * member's own access decides — pass or running try gets the tool, an unused
- * try gets the start screen, and a used one gets the paywall. The admin can
- * always preview the tool from their own session.
+ * The gate: signed out → sign in; tool switched off → coming soon; then a
+ * pass gets the tool and anyone else the paywall. The admin can always
+ * preview the tool from their own session.
  */
 export default async function ChurroAiCalculatorPage() {
-  const [config, member, session] = await Promise.all([fetchAiConfigForVisitor(), fetchAiMember(), getSession()]);
+  const [config, member, session] = await Promise.all([fetchAiConfig(), fetchAiMember(), getSession()]);
   const isAdmin = Boolean(session?.user);
 
   if (isAdmin) {
     return (
       <AppShell member={member} adminPreview>
         <Title />
-        <CostCalculator isPaid defaultCurrency={config.estimate?.currency ?? "INR"} />
+        <CostCalculator isPaid defaultCurrency={config.price.currency} />
       </AppShell>
     );
   }
@@ -58,7 +55,7 @@ export default async function ChurroAiCalculatorPage() {
           </span>
           <h1 className="font-display text-ink mt-5 text-[1.8rem] font-medium">Opening soon</h1>
           <p className="text-muted mt-3 text-[0.95rem]">
-            The Recipe Calculator isn&rsquo;t open yet. Your free try will be waiting when it is.
+            The Recipe Calculator isn&rsquo;t open yet. Check back soon.
           </p>
           <Link href="/" className="text-forest mt-6 inline-flex items-center gap-1.5 text-[0.9rem] font-medium">
             <ArrowLeft className="size-4" />
@@ -75,27 +72,16 @@ export default async function ChurroAiCalculatorPage() {
         <>
           <Title />
           <MembershipBar config={config} member={member} />
-          <CostCalculator isPaid defaultCurrency={config.estimate?.currency ?? "INR"} />
+          <CostCalculator isPaid defaultCurrency={config.price.currency} />
         </>
-      )}
-      {member.access === "trial" && (
-        <>
-          <Title />
-          <TrialWorkspace config={config} member={member} />
-        </>
-      )}
-      {member.access === "trial_available" && (
-        <div className="px-5 py-16 sm:px-8 sm:py-24">
-          <StartTrial config={config} member={member} />
-        </div>
       )}
       {member.access === "locked" && (
         <div className="px-5 py-16 sm:px-8 sm:py-24">
           <Paywall
             config={config}
             member={member}
-            heading="Your free try is over"
-            lede={`Get the pass to keep costing recipes and pricing your bakes, with unlimited use for a full ${passLength(config.passDays)}.`}
+            heading="Get the Recipe Calculator"
+            lede={`Cost every recipe and price every bake, with unlimited use for a full ${passLength(config.passDays)}.`}
           />
         </div>
       )}

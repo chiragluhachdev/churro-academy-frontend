@@ -13,11 +13,7 @@ function StatusPill({ member }: { member: AiMember }) {
       ? member.autoRenew
         ? [`Auto-renews ${formatDate(member.nextChargeAt ?? member.passExpiresAt!)}`, "bg-forest/10 text-forest"]
         : [`Pass active · till ${formatDate(member.passExpiresAt!)}`, "bg-forest/10 text-forest"]
-      : member.access === "trial"
-        ? ["Free try running", "bg-[var(--color-gold)]/20 text-ink"]
-        : member.access === "trial_available"
-          ? ["Free try available", "bg-pill text-ink"]
-          : ["Free try used", "bg-line/60 text-muted"];
+      : ["No pass yet", "bg-pill text-ink"];
   return <span className={cn("rounded-full px-3 py-1 text-[0.72rem] font-medium", tone)}>{label}</span>;
 }
 

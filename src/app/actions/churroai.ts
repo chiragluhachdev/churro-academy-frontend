@@ -4,7 +4,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 
 import { ApiError, api } from "@/lib/api";
-import { AI_SESSION_COOKIE, getAiToken } from "@/lib/churroai";
+import { AI_SESSION_COOKIE, getAiToken, visitorCountry } from "@/lib/churroai";
 import type { AiMember, AiPassOrder, AiSubscriptionCheckout } from "@/lib/churroaiShared";
 
 type Result<T> = { ok: true; data: T } | { ok: false; error: string };
@@ -55,20 +55,14 @@ async function asMember<T>(call: (token: string) => Promise<T>, fallback: string
   }
 }
 
-export async function startTrialAction(): Promise<Result<AiMember>> {
+/** The visitor's country rides along so the backend prices the order; the browser never sets it. */
+export async function startPassOrderAction(buyer: { name: string; email: string }): Promise<Result<AiPassOrder>> {
+  const country = await visitorCountry();
   return asMember(
-    (token) => api<{ member: AiMember }>("/ai/trial/start", { method: "POST", token }).then((r) => r.member),
-    "Couldn't start your free try. Please try again.",
-  );
-}
-
-export async function startPassOrderAction(buyer: {
-  name: string;
-  email: string;
-  isInternational?: boolean;
-}): Promise<Result<AiPassOrder>> {
-  return asMember(
-    (token) => api<{ order: AiPassOrder }>("/ai/orders", { method: "POST", token, body: buyer }).then((r) => r.order),
+    (token) =>
+      api<{ order: AiPassOrder }>("/ai/orders", { method: "POST", token, body: { ...buyer, country } }).then(
+        (r) => r.order,
+      ),
     "Couldn't start checkout. Please try again.",
   );
 }
@@ -89,14 +83,15 @@ export async function confirmPassAction(orderId: string, razorpay?: RazorpayResu
   );
 }
 
-export async function startSubscriptionAction(buyer: {
-  name: string;
-  email: string;
-  isInternational?: boolean;
-}): Promise<Result<AiSubscriptionCheckout>> {
+export async function startSubscriptionAction(buyer: { name: string; email: string }): Promise<Result<AiSubscriptionCheckout>> {
+  const country = await visitorCountry();
   return asMember(
     (token) =>
-      api<{ subscription: AiSubscriptionCheckout }>("/ai/subscriptions", { method: "POST", token, body: buyer }).then(
+      api<{ subscription: AiSubscriptionCheckout }>("/ai/subscriptions", {
+        method: "POST",
+        token,
+        body: { ...buyer, country },
+      }).then(
         (r) => r.subscription,
       ),
     "Couldn't start auto-renewal. Please try again, or choose “Pay once”.",
@@ -123,13 +118,5 @@ export async function cancelAutoRenewAction(): Promise<Result<AiMember>> {
   return asMember(
     (token) => api<{ member: AiMember }>("/ai/subscriptions/cancel", { method: "POST", token }).then((r) => r.member),
     "Couldn't turn off auto-renewal. Please try again.",
-  );
-}
-
-/** Spends the free try's one calculation or one export. */
-export async function claimTrialUseAction(use: "calculate" | "export"): Promise<Result<AiMember>> {
-  return asMember(
-    (token) => api<{ member: AiMember }>(`/ai/trial/${use}`, { method: "POST", token }).then((r) => r.member),
-    use === "calculate" ? "Couldn't calculate. Please try again." : "Couldn't start the export. Please try again.",
   );
 }

@@ -5,7 +5,8 @@ import { TrendingUp } from "lucide-react";
 import { useMemo, useState } from "react";
 
 import { AnimatedNumber } from "@/components/churroai/AnimatedNumber";
-import { cn, formatPrice, formatPricePrecise } from "@/lib/format";
+import { formatMoney } from "@/lib/churroaiShared";
+import { cn } from "@/lib/format";
 
 /** A 20-piece churro batch; every quantity and cost scales from here. */
 const BASE_BATCH = 20;
@@ -21,8 +22,6 @@ const PACKAGING_PER_PIECE = 2;
 const LABOUR = 120;
 const GAS = 40;
 
-const rupees = (n: number) => formatPricePrecise(Math.max(0, n));
-const wholeRupees = (n: number) => formatPrice(Math.max(0, Math.round(n)));
 
 function formatQty(qty: number, unit: string) {
   if (unit === "g" && qty >= 1000) return `${(qty / 1000).toFixed(1)} kg`;
@@ -30,7 +29,13 @@ function formatQty(qty: number, unit: string) {
   return `${Math.round(qty)} ${unit}`;
 }
 
-export function LiveDemo() {
+/**
+ * Sample costs are in rupees; abroad they're shown in the visitor's currency
+ * at today's rate, so the demo reads naturally wherever they are.
+ */
+export function LiveDemo({ currency = "INR", rate = 1 }: { currency?: string; rate?: number }) {
+  const rupees = (n: number) => formatMoney(Math.max(0, n) * rate, currency);
+  const wholeRupees = (n: number) => formatMoney(Math.max(0, n) * rate, currency, true);
   const [batch, setBatch] = useState(40);
   const [margin, setMargin] = useState(40);
 

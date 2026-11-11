@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { formatMoney } from "@/lib/churroaiShared";
 import { notFound } from "next/navigation";
 import { ArrowLeft, CheckCircle2, Mail, Phone, Receipt } from "lucide-react";
 
@@ -93,7 +94,7 @@ export default async function AdminCustomerPage({ params }: { params: Promise<{ 
                   ) : (
                     <span className="text-[0.78rem] text-red-600">Not emailed</span>
                   )}
-                  <span className="text-ink font-medium">{formatPrice(order.amount)}</span>
+                  <span className="text-ink font-medium">{formatMoney(order.amount, order.currency)}</span>
                 </div>
               </Link>
             ))}

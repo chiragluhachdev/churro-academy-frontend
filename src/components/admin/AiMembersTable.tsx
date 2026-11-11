@@ -10,15 +10,12 @@ import { cn, formatDate } from "@/lib/format";
 
 const STATUS: Record<AiMember["access"], [string, string]> = {
   pass: ["Pass active", "bg-forest/10 text-forest"],
-  trial: ["On free try", "bg-[var(--color-gold)]/20 text-ink"],
-  trial_available: ["Free try unused", "bg-pill text-ink"],
-  locked: ["Free try used", "bg-line/60 text-muted"],
+  locked: ["No pass", "bg-line/60 text-muted"],
 };
 
 const ACTIONS = {
   grant: { label: "Give pass", confirm: "Give this member a free pass?" },
-  revoke: { label: "Remove access", confirm: "End this member's pass and any free try running now? Their payments stay in Billing." },
-  "reset-trial": { label: "Reset free try", confirm: "Give this member their free tries back?" },
+  revoke: { label: "Remove access", confirm: "End this member's pass now? Their payments stay in Billing." },
   "stop-renewal": {
     label: "Stop auto-renew",
     confirm: "Stop this member's auto-renewal? They keep the period already paid for and won't be charged again.",
@@ -30,9 +27,8 @@ type Action = keyof typeof ACTIONS;
 /** Only the actions that would change something for this member. */
 function applicableActions(m: AiMember): Action[] {
   const actions: Action[] = ["grant"];
-  if (m.freeTriesUsed > 0) actions.push("reset-trial");
   if (m.autoRenew) actions.push("stop-renewal");
-  if (m.access === "pass" || m.access === "trial") actions.push("revoke");
+  if (m.access === "pass") actions.push("revoke");
   return actions;
 }
 
@@ -61,7 +57,7 @@ export function AiMembersTable({ members, empty }: { members: AiMember[]; empty?
         <table className="w-full text-left text-sm whitespace-nowrap">
           <thead className="bg-forest/5 text-muted border-line/50 border-b">
             <tr>
-              {["Member", "Status", "Free try", "Pass until", "Last sign-in", "Joined", ""].map((h) => (
+              {["Member", "Status", "Pass until", "Last sign-in", "Joined", ""].map((h) => (
                 <th key={h} className="px-6 py-4 text-[0.75rem] font-medium tracking-wider uppercase">
                   {h}
                 </th>
@@ -83,13 +79,6 @@ export function AiMembersTable({ members, empty }: { members: AiMember[]; empty?
                   </td>
                   <td className="px-6 py-4">
                     <span className={cn("rounded-full px-2.5 py-1 text-[0.72rem] font-medium", tone)}>{label}</span>
-                  </td>
-                  <td className="text-muted px-6 py-4 text-[0.85rem]">
-                    {m.access === "trial" && m.trialEndsAt
-                      ? `Running · ends ${new Date(m.trialEndsAt).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" })}`
-                      : m.freeTriesUsed > 0
-                        ? "Used"
-                        : "Not used yet"}
                   </td>
                   <td className="text-muted px-6 py-4 text-[0.85rem]">
                     {m.passExpiresAt ? formatDate(m.passExpiresAt) : "—"}
@@ -126,7 +115,7 @@ export function AiMembersTable({ members, empty }: { members: AiMember[]; empty?
             })}
             {members.length === 0 && (
               <tr>
-                <td colSpan={7} className="text-muted px-6 py-12 text-center">
+                <td colSpan={6} className="text-muted px-6 py-12 text-center">
                   {empty ?? "No members yet. They appear here the first time they sign in."}
                 </td>
               </tr>

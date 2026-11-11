@@ -5,8 +5,8 @@ import { Check } from "lucide-react";
 
 import { Brand } from "@/components/churroai/Brand";
 import { LoginForm } from "@/components/churroai/LoginForm";
-import { fetchAiConfigForVisitor, fetchAiMember } from "@/lib/churroai";
-import { formatTrialLength, getPassDisplayPrice, passLength } from "@/lib/churroaiShared";
+import { fetchAiConfig, fetchAiMember } from "@/lib/churroai";
+import { formatPassPrice, passLength } from "@/lib/churroaiShared";
 
 export const metadata: Metadata = {
   title: { absolute: "Sign in · Churro AI" },
@@ -20,7 +20,7 @@ function safeNext(raw: string | undefined): string {
 
 export default async function ChurroAiLoginPage({ searchParams }: { searchParams?: Promise<{ next?: string }> }) {
   const next = safeNext((await searchParams)?.next);
-  const [config, member] = await Promise.all([fetchAiConfigForVisitor(), fetchAiMember()]);
+  const [config, member] = await Promise.all([fetchAiConfig(), fetchAiMember()]);
   if (member) redirect(next);
 
   return (
@@ -51,9 +51,9 @@ export default async function ChurroAiLoginPage({ searchParams }: { searchParams
           <p className="text-cream/60 text-[0.72rem] font-medium tracking-[0.2em] uppercase">How it works</p>
           <ul className="mt-6 space-y-5">
             {[
-              `Your first try is free: ${formatTrialLength(config.trialMinutes)} with the Recipe Calculator.`,
-              `Then ${getPassDisplayPrice(config.passPrice, config.estimate)} a ${passLength(config.passDays)} for unlimited use.`,
-              "Pay securely with Razorpay. Your GST invoice comes by email.",
+              "Sign in with your email. There's no password to remember.",
+              `Get the pass: ${formatPassPrice(config.price)} for ${passLength(config.passDays) === "year" ? "a year" : passLength(config.passDays)} of unlimited use.`,
+              `Pay securely with Razorpay. Your ${config.price.international ? "" : "GST "}invoice comes by email.`,
             ].map((line) => (
               <li key={line} className="text-cream flex items-start gap-3 text-[1rem] leading-relaxed">
                 <span className="bg-cream/10 text-cream mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full">
