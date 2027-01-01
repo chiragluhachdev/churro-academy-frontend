@@ -7,7 +7,8 @@ import { AlertTriangle } from "lucide-react";
 
 import { saveSiteSettingsAction } from "@/app/admin/actions";
 import { Card, Field, FormActions, Toggle, inputClass } from "@/components/admin/fields";
-import { SALES_PAUSED_DEFAULT_MESSAGE, type SiteSettings } from "@/lib/api";
+import { SALES_PAUSED_DEFAULT_MESSAGE } from "@/data/site";
+import type { SiteSettings } from "@/lib/api";
 
 export function SiteSettingsForm({ initialData }: { initialData: SiteSettings }) {
   const router = useRouter();

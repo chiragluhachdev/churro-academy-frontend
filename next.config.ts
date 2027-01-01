@@ -18,6 +18,12 @@ const HIDDEN_ACADEMY_PAGES = [
 ];
 
 const nextConfig: NextConfig = {
+  // pdfkit reads its font files from its own folder at runtime, so it can't be
+  // bundled, and those files have to be deployed along with it.
+  serverExternalPackages: ["pdfkit"],
+  outputFileTracingIncludes: {
+    "/*": ["./node_modules/pdfkit/js/data/*"],
+  },
   async redirects() {
     return [
       ...HIDDEN_ACADEMY_PAGES.map((source) => ({ source, destination: "/", permanent: false })),

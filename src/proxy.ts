@@ -1,6 +1,8 @@
+import NextAuth from "next-auth";
 import { NextResponse } from "next/server";
 
-import { auth } from "@/auth";
+import { authConfig } from "@/auth.config";
+import { isMaintenanceOn } from "@/server/lib/maintenance";
 
 /**
  * Cheap gate, run before every request: bounces anonymous visitors away from
@@ -8,28 +10,12 @@ import { auth } from "@/auth";
  * swaps every public page for the "we'll be back soon" one. Wrapped in
  * `auth` so an admin sign-in older than 10 minutes counts as signed out here
  * too (and its cookie is cleared), not just a cookie that happens to exist.
- * The maintenance flag lives in the database, so that's fetched directly.
  */
 
-const API_URL = process.env.API_URL ?? "http://localhost:4000";
+const { auth } = NextAuth(authConfig);
 
 /** Always reachable, maintenance or not — otherwise the admin could never sign back in to turn it off. */
 const MAINTENANCE_EXEMPT_PREFIXES = ["/admin", "/login", "/api/auth", "/maintenance"];
-
-async function isMaintenanceOn(): Promise<boolean> {
-  try {
-    const res = await fetch(`${API_URL}/api/content/site`, {
-      next: { revalidate: 20 },
-      signal: AbortSignal.timeout(2500),
-    });
-    if (!res.ok) return false;
-    const { site } = (await res.json()) as { site?: { maintenanceEnabled?: boolean } };
-    return Boolean(site?.maintenanceEnabled);
-  } catch {
-    // A slow or unreachable backend must never lock real visitors out of the site.
-    return false;
-  }
-}
 
 export const proxy = auth(async (request) => {
   const { pathname } = request.nextUrl;
@@ -53,5 +39,7 @@ export const proxy = auth(async (request) => {
 });
 
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|sitemap.xml|robots.txt).*)"],
+  // api/webhooks is left out so Razorpay always gets through: maintenance mode
+  // would otherwise swallow payment confirmations.
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|sitemap.xml|robots.txt|api/webhooks/).*)"],
 };

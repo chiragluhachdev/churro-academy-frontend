@@ -1,4 +1,8 @@
+import { unstable_cache } from "next/cache";
+import { connection } from "next/server";
+
 import type { AiAdminSettings, AiMember } from "@/lib/churroaiShared";
+import { handleApi } from "@/server/app";
 import type { Course, CurriculumModule } from "@/types/course";
 
 /** The numbers Admin → Churro AI leads with. */
@@ -38,8 +42,6 @@ export interface AiAdminSummary {
   revenue: number;
 }
 
-const API_URL = process.env.API_URL ?? "http://localhost:4000";
-
 export class ApiError extends Error {
   constructor(
     public status: number,
@@ -49,7 +51,8 @@ export class ApiError extends Error {
   }
 }
 
-interface RequestOptions extends Omit<RequestInit, "body"> {
+interface RequestOptions {
+  method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
   body?: unknown;
   token?: string;
   /** Seconds to cache. Omit for always-fresh (per-user data). */
@@ -59,32 +62,29 @@ interface RequestOptions extends Omit<RequestInit, "body"> {
 }
 
 /**
- * Thin wrapper over the Express API. Everything the site renders comes through
- * here, so the frontend holds no database credentials.
+ * Calls one of the routes in src/server/routes, inside this same app — no
+ * network, no separate backend. Everything the site renders comes through
+ * here. Server-only: client components may import types from this file, never
+ * values.
  */
 export async function api<T>(path: string, options: RequestOptions = {}): Promise<T> {
-  const { body, token, revalidate, tags, headers, ...rest } = options;
+  const { method = "GET", body, token, revalidate, tags } = options;
 
-  const response = await fetch(`${API_URL}/api${path}`, {
-    ...rest,
-    headers: {
-      ...(body ? { "Content-Type": "application/json" } : {}),
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      ...headers,
-    },
-    body: body ? JSON.stringify(body) : undefined,
-    // Per-user reads must never be cached across requests.
-    cache: revalidate === undefined ? "no-store" : undefined,
-    next: revalidate === undefined ? undefined : { revalidate, tags },
-  });
+  // Throws rather than returning a failure, so an error is never cached.
+  const call = async (): Promise<T> => {
+    const { status, data } = await handleApi(method, path, { body, token });
+    if (status >= 400) {
+      throw new ApiError(status, (data as { error?: string } | undefined)?.error ?? "Request failed.");
+    }
+    return data as T;
+  };
 
-  const text = await response.text();
-  const data = text ? JSON.parse(text) : {};
-
-  if (!response.ok) {
-    throw new ApiError(response.status, data.error ?? "Request failed.");
+  if (revalidate === undefined) {
+    // Per-user reads must never be cached across requests, or baked into a page at build time.
+    await connection();
+    return call();
   }
-  return data as T;
+  return unstable_cache(call, ["api", path], { revalidate, tags })();
 }
 
 /** Every admin-editable dataset gets one tag; saving expires it site-wide. */
@@ -444,15 +444,12 @@ export interface SiteSettings {
   salesPausedMessage: string;
 }
 
-export const SALES_PAUSED_DEFAULT_MESSAGE =
-  "Enrolments are paused right now. Please contact us or try again later.";
-
 export async function fetchSiteSettings(): Promise<SiteSettings> {
   const { site } = await api<{ site: Partial<SiteSettings> }>("/content/site", {
     revalidate: 300,
     tags: [CACHE_TAGS.site],
   });
-  // Fill every field: a response cached before a field existed (or an older backend) must not leave one undefined.
+  // Fill every field: a response cached before a field existed must not leave one undefined.
   return {
     maintenanceEnabled: site.maintenanceEnabled ?? false,
     maintenanceMessage: site.maintenanceMessage ?? "",

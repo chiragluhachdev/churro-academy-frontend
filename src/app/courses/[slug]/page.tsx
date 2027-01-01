@@ -10,7 +10,8 @@ import { CourseFAQSection } from "@/components/course/CourseFAQ";
 import { EnrollCard } from "@/components/course/EnrollCard";
 import { EnrollBar } from "@/components/course/EnrollBar";
 import { CheckoutProvider, type Viewer } from "@/components/checkout/CheckoutProvider";
-import { SALES_PAUSED_DEFAULT_MESSAGE, fetchCourse, fetchCourses, fetchSiteSettings } from "@/lib/api";
+import { SALES_PAUSED_DEFAULT_MESSAGE } from "@/data/site";
+import { fetchCourse, fetchCourses, fetchSiteSettings } from "@/lib/api";
 import { getSession } from "@/lib/session";
 import { JsonLd, breadcrumbJsonLd, courseJsonLd, faqJsonLd } from "@/lib/seo";
 

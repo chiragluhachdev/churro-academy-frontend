@@ -1,37 +1,34 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Churro Academy
 
-## Getting Started
+One Next.js app: the public site, Churro AI, the admin area and the API behind
+them. It deploys to Vercel on its own; there is no separate backend.
 
-First, run the development server:
+## Running it
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+cp .env.example .env.local   # then fill it in
+npm install
+npm run dev                  # http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+| Command             | What it does                                                            |
+| ------------------- | ----------------------------------------------------------------------- |
+| `npm run build`     | Production build (reads the database, so `MONGODB_URI` must be set)     |
+| `npm run typecheck` | Type-check                                                              |
+| `npm run seed`      | Adds starter content and the admin account; never overwrites edits      |
+| `npm run migrate`   | One-off data migrations, safe to re-run                                 |
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+`seed` and `migrate` act on whichever database `.env.local` points at. To create
+the admin account, run `SEED_ADMIN_PASSWORD='a long password' npm run seed`.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## How it fits together
 
-## Learn More
+- `src/app`: pages, server actions, and the few public endpoints in `src/app/api`
+- `src/lib/api.ts`: `api("/courses")` runs a route from `src/server/routes` inside the same process, with caching
+- `src/server`: routes, database models, payments, emails and invoices. Server-only
+- `src/app/api/webhooks/razorpay`: Razorpay calls this when money moves
+- `src/proxy.ts`: guards `/admin` and applies maintenance mode
 
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
-# churro-academy-frontend
+Anything that should happen after the response (emails) must go through
+`runAfterResponse` in `src/server/lib/background.ts`. Vercel freezes a function
+once it has answered, so an un-awaited promise may never finish.

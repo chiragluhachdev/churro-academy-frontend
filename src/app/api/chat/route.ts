@@ -3,10 +3,9 @@ import { NextResponse } from "next/server";
 import { ApiError, api } from "@/lib/api";
 
 /**
- * Proxies the chat widget to the Express API so API_URL stays server-side.
+ * The chat widget's endpoint.
  *
- * Upstream errors are never passed through verbatim — a visitor should not see
- * "Not found." because a backend is undeployed. Every failure becomes the same
+ * Errors are never passed through verbatim: every failure becomes the same
  * friendly line pointing at the WhatsApp fallback, with the real cause logged.
  */
 export async function POST(request: Request) {
@@ -19,7 +18,7 @@ export async function POST(request: Request) {
   } catch (error) {
     const detail =
       error instanceof ApiError ? `${error.status} ${error.message}` : String(error);
-    console.error("[chat] upstream failed:", detail);
+    console.error("[chat] failed:", detail);
 
     return NextResponse.json(
       {

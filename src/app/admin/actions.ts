@@ -21,9 +21,7 @@ import { requireAdmin } from "@/lib/session";
 
 /**
  * Every admin write goes through here rather than straight from the browser:
- *  - the backend token never leaves the server,
- *  - API_URL is the server-side value (a client bundle would fall back to
- *    localhost and break in production),
+ *  - the admin's API token never leaves the server,
  *  - updateTag expires the matching public data, so the site shows the change
  *    on the very next request instead of after the cache window.
  */
@@ -162,7 +160,7 @@ export interface UploadTicket {
 /**
  * Signs a direct browser-to-Cloudinary upload. Files never pass through Next —
  * server actions cap bodies at 1 MB, which rules out real photos. The API
- * secret stays on the backend.
+ * secret stays on the server.
  */
 export async function getUploadTicketAction(): Promise<ActionResult<UploadTicket>> {
   return run(null, (token) => api<UploadTicket>("/upload/signature", { method: "POST", token }));

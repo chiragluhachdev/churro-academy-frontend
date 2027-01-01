@@ -50,3 +50,7 @@ export const whatsappNumber = "919910867793";
 /** Pre-filled first message, URL-encoded by the button. */
 export const whatsappGreeting =
   "Hi Churro Academy! I have a question about your baking courses.";
+
+/** Shown on course pages while enrolments are paused, unless the admin has written their own. */
+export const SALES_PAUSED_DEFAULT_MESSAGE =
+  "Enrolments are paused right now. Please contact us or try again later.";
