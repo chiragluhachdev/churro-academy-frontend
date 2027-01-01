@@ -28,6 +28,7 @@ the admin account, run `SEED_ADMIN_PASSWORD='a long password' npm run seed`.
 - `src/server`: routes, database models, payments, emails and invoices. Server-only
 - `src/app/api/webhooks/razorpay`: Razorpay calls this when money moves
 - `src/proxy.ts`: guards `/admin` and applies maintenance mode
+- `vercel.json`: runs the site in Mumbai (`bom1`), next to the database. Keep the two together
 
 Anything that should happen after the response (emails) must go through
 `runAfterResponse` in `src/server/lib/background.ts`. Vercel freezes a function
