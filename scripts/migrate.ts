@@ -11,6 +11,18 @@ import mongoose from "mongoose";
 import { connectDB } from "../src/server/lib/db";
 import { BillingSettings } from "../src/server/models/BillingSettings";
 import { Course } from "../src/server/models/Course";
+// The rest are loaded only so their indexes get created below.
+import "../src/server/models/AiMember";
+import "../src/server/models/AiOtp";
+import "../src/server/models/AiSettings";
+import "../src/server/models/ChefProfile";
+import "../src/server/models/Counter";
+import "../src/server/models/LiveSession";
+import "../src/server/models/Order";
+import "../src/server/models/Post";
+import "../src/server/models/SiteSettings";
+import "../src/server/models/Testimonial";
+import "../src/server/models/User";
 
 /** Readable and deterministic, so a fresh seed produces the same ids. */
 export const lessonKey = (slug: string, s: number, l: number) => `${slug}-s${s + 1}-l${l + 1}`;
@@ -44,6 +56,10 @@ async function dropLegacyIndexes(): Promise<void> {
 async function main() {
   await connectDB();
   await dropLegacyIndexes();
+  // The live site skips this to start faster (see src/server/lib/db.ts).
+  const models = Object.values(mongoose.models);
+  await Promise.all(models.map((m) => m.init()));
+  console.log(`[migrate] indexes checked on ${models.length} collections`);
 
   let coursesChanged = 0;
   for (const course of await Course.find({})) {
